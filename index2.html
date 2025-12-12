@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>EfeBlox</title>
+
+    <style>
+        /* --- CSS Stilleri --- */
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #111111; 
+            touch-action: none; 
+        }
+        canvas { 
+            display: block;
+        }
+        
+        /* Joystick Konteyneri */
+        #joystick-container {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 120px; 
+            height: 120px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 50%;
+            touch-action: none; 
+            z-index: 10;
+        }
+        
+        /* Joystick Düğmesi */
+        #joystick {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px; 
+            height: 50px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+        }
+        
+        /* Kontrol Tuşlarının Genel Stili */
+        .control-button {
+            position: absolute;
+            left: 20px; 
+            width: 80px; 
+            height: 40px;
+            background: rgba(0, 0, 0, 0.5); 
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px; 
+            color: white; 
+            font-weight: bold;
+            touch-action: none; 
+            z-index: 11; 
+            cursor: pointer;
+            transition: background 0.1s, box-shadow 0.1s;
+        }
+
+        /* LB (Hızlı Koşu) Tuşu - ORTA SOL */
+        #run-button {
+            top: 50%; 
+            transform: translateY(-50%); 
+        }
+        
+        #run-button.active {
+            background: rgba(255, 255, 0, 0.6); 
+            box-shadow: 0 0 10px rgba(255, 255, 0, 0.5);
+            color: black;
+        }
+
+        /* RE (Yeniden Başlatma) Tuşu - LB'nin ÜSTÜNDE */
+        #reset-button {
+            top: calc(50% - 40px - 10px); 
+            transform: translateY(-50%);
+        }
+        
+        /* ST (Ayarlar) Tuşu - RE'nin ÜSTÜNDE */
+        #settings-button {
+            top: calc(50% - 40px - 10px - 40px - 10px); 
+            transform: translateY(-50%); 
+        }
+
+        /* Zıplama Tuşu (Sağ Altta) */
+        #jump-button {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 120px; 
+            height: 120px;
+            background: rgba(0, 0, 0, 0.3); 
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px; 
+            color: white; 
+            font-weight: bold;
+            touch-action: none; 
+            z-index: 10;
+            cursor: pointer;
+        }
+
+        /* Ölüm Ekranı Stilleri */
+        #death-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 0, 0, 0); 
+            opacity: 0; 
+            transition: opacity 0.5s, background-color 0.5s; 
+            z-index: 999; 
+            display: none; 
+            pointer-events: all; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #death-overlay.active {
+            background-color: rgba(255, 0, 0, 0.3); 
+            opacity: 1;
+        }
+        
+        #death-text {
+            color: white; 
+            font-size: 80px;
+            font-weight: bold;
+            text-shadow: 0 0 10px black;
+        }
+
+        #restart-text {
+            color: black; 
+            font-size: 30px; 
+            margin-top: 15px;
+            cursor: pointer;
+            display: none; 
+            transition: color 0.2s, box-shadow 0.2s; 
+            padding: 10px 20px; 
+            border-radius: 10px; 
+            
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.8), 
+                        0 0 5px rgba(255, 255, 255, 1);     
+            background-color: rgba(255, 255, 255, 0.1); 
+        }
+
+        #restart-text:hover {
+            color: #444;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 1), 
+                        0 0 7px rgba(255, 255, 255, 1);
+        }
+
+        /* --- ST (Ayarlar) ve Yeni Mod Seçme Ekranlarının Ortak Stili --- */
+        #settings-overlay, #mode-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75); 
+            z-index: 998; 
+            display: none; 
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            backdrop-filter: blur(5px); 
+        }
+
+        /* ST ve Mod Seçme İçerik Kutuları */
+        #settings-content, #mode-content {
+            background-color: rgba(255, 255, 255, 0.1); 
+            border-radius: 15px;
+            padding: 30px;
+            color: white;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            max-width: 80%;
+            width: 400px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        #settings-title, #mode-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-shadow: 0 0 5px black;
+        }
+        
+        #info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        /* YENİ: Bilgi Öğesi Arka Planını Karartma */
+        .info-item {
+            background-color: rgba(0, 0, 0, 0.4); 
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Kontrol İkonlarının Stili */
+        .info-icon {
+            margin-bottom: 5px;
+            height: 40px; 
+            width: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 5px;
+            background-color: rgba(255, 255, 255, 0.1); 
+            font-size: 24px; 
+            font-weight: bold;
+        }
+        
+        .info-text {
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        #settings-info-text {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-bottom: 25px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.2);
+        }
+
+        /* --- Mod Seçme Alanına Özel Stiller --- */
+        #mode-selection-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .mode-card {
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 15px 5px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .mode-card:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+            transform: scale(1.05);
+        }
+
+        .mode-card h3 {
+            margin: 0 0 5px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .mode-card span {
+            font-size: 10px;
+            opacity: 0.7;
+        }
+        
+        /* Kapat ve Kilit Butonları */
+        #close-settings-button, #close-mode-button {
+            padding: 10px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            color: black;
+            background-color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s, color 0.2s;
+            margin-top: 20px;
+        }
+        
+        #close-settings-button:active, #close-mode-button:active {
+            background-color: #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div id="joystick-container">
+        <div id="joystick"></div>
+    </div>
+    
+    <div id="settings-button" class="control-button">ST</div> 
+    <div id="reset-button" class="control-button">RE</div> 
+    <div id="run-button" class="control-button">LB</div> 
+    <div id="jump-button">↑</div> 
+    
+    <div id="death-overlay">
+        <div id="death-text">ÖLDÜN</div>
+        <div id="restart-text">Yeniden Başla</div>
+    </div>
+
+    <div id="settings-overlay">
+        <div id="settings-content">
+            <div id="settings-title">Kullanım Bilgileri</div>
+            
+            <div id="info-grid">
+                
+                <div class="info-item">
+                    <div class="info-icon">
+                        🕹️
+                    </div>
+                    <div class="info-text">Haraket</div>
+                </div>
+                
+                <div class="info-item">
+                    <div class="info-icon">
+                        ↑
+                    </div>
+                    <div class="info-text">Zıplama</div>
+                </div>
+                
+                <div class="info-item">
+                    <div class="info-icon">
+                        LB
+                    </div>
+                    <div class="info-text">Koşma</div>
+                </div>
+                
+                <div class="info-item">
+                    <div class="info-icon">
+                        RE
+                    </div>
+                    <div class="info-text">Reset</div>
+                </div>
+                
+            </div>
+            
+            <div id="settings-info-text">ST Bilgisi</div>
+            
+            <button id="close-settings-button">Kapat</button>
+        </div>
+    </div>
+
+    <div id="mode-overlay">
+        <div id="mode-content">
+            <div id="mode-title">Oyun Modları</div>
+            
+            <div id="mode-selection-grid">
+                <div class="mode-card" data-mode="easy">
+                    <h3>Easy</h3>
+                    <span>Oynamak İçin Tıkla!</span>
+                </div>
+                <div class="mode-card" data-mode="medium">
+                    <h3>Medium</h3>
+                    <span>Oynamak İçin Tıkla!</span>
+                </div>
+                <div class="mode-card" data-mode="hard">
+                    <h3>Hard</h3>
+                    <span>Oynamak İçin Tıkla!</span>
+                </div>
+            </div>
+            
+            <button id="close-mode-button">Kapat</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+<script src="https://cdn.rawgit.com/mrdoob/three.js/r128/examples/js/loaders/FontLoader.js"></script>
+    <script src="https://cdn.rawgit.com/mrdoob/three.js/r128/examples/js/geometries/TextGeometry.js"></script>
+    
+    <script>
+        // --- JAVASCRIPT OYUN MANTIĞI ---
+
+        // Renk Tanımları
+        const Colors = {
+            SKIN: 0xf5c983,     
+            GRAY: 0x6e6e6e,     
+            BLACK: 0x111111,
+            WHITE: 0xffffff, 
+            BOARD_GRAY: 0x4a4a4a, 
+            GRID_LIGHT: 0xcccccc, 
+            GRID_DARK: 0x444444,
+            CUBE_FILL: 0x444444, 
+            GLOW_WHITE: 0xffffff 
+        };
+        
+        // --- Durum Değişkeni ---
+        let isGameRunning = true; 
+        let isModeMenuOpen = false; 
+        let animationFrameId = null; 
+        let disintegratedParts = []; 
+
+        // Materyal Fonksiyonu
+        function createBasicMaterial(color, opacity = 1.0, transparent = false) {
+            return new THREE.MeshBasicMaterial({ 
+                color: color,
+                opacity: opacity, 
+                transparent: transparent,
+                side: THREE.DoubleSide 
+            });
+        }
+        
+        // Materyal Fonksiyonu (Parlaklık için)
+        function createGlowMaterial(color) {
+             return new THREE.MeshBasicMaterial({ 
+                color: color, 
+                emissive: color, 
+                emissiveIntensity: 1.0 
+            });
+        }
+
+        // Temel Kurulum
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearAlpha(0); 
+        document.body.appendChild(renderer.domElement);
+
+        // DOM Elementleri
+        const deathOverlay = document.getElementById('death-overlay');
+        const restartText = document.getElementById('restart-text');
+        const runButton = document.getElementById('run-button');
+        const resetButton = document.getElementById('reset-button'); 
+        const settingsButton = document.getElementById('settings-button');
+        const settingsOverlay = document.getElementById('settings-overlay');
+        const closeSettingsButton = document.getElementById('close-settings-button');
+        
+        // YENİ DOM Elementleri
+        const modeOverlay = document.getElementById('mode-overlay');
+        const closeModeButton = document.getElementById('close-mode-button');
+        const modeCards = document.querySelectorAll('.mode-card');
+
+        // --- Boyutlandırma ---
+        const S = 0.3; 
+        const HeadSize = S * 1.5; 
+        const TorsoH = S * 2; 
+        const LegH = S * 2; 
+        const CharacterHeight = HeadSize + TorsoH + LegH; 
+        const PlatformHeight = 0.1; 
+        const minPlayerY = PlatformHeight; 
+        
+        // --- KÜP SINIRLARI TANIMLAMA ---
+        const CUBE_SIZE = 10; 
+        const CUBE_HEIGHT = CUBE_SIZE; 
+        const LINE_THICKNESS = 0.2; 
+        
+        const halfCubeSize = CUBE_SIZE / 2;
+        const playerRadius = S * 0.75 / 2; 
+        const CUBE_BOUND_X_POS = halfCubeSize - playerRadius; 
+        const CUBE_BOUND_X_NEG = -halfCubeSize + playerRadius; 
+        const CUBE_BOUND_Z_POS = halfCubeSize - playerRadius; 
+        const CUBE_BOUND_Z_NEG = -halfCubeSize + playerRadius; 
+        const CUBE_BOUND_Y_TOP = CUBE_HEIGHT + minPlayerY - (HeadSize / 2); 
+        
+        // Kamera Sınırları (GÜNCELLENDİ)
+        const CAMERA_LIMIT_OFFSET = 2.0; // Kenarlardan 2.0 birim içeride duracak
+        const CAMERA_LIMIT_Y_BOTTOM = minPlayerY + 1.0; 
+        
+        // Kameranın Pozisyonunun Kısıtlandığı Sınırlar (GÜNCELLENDİ)
+        const CAMERA_CLAMP_X_POS = halfCubeSize - CAMERA_LIMIT_OFFSET; 
+        const CAMERA_CLAMP_X_NEG = -halfCubeSize + CAMERA_LIMIT_OFFSET;
+        const CAMERA_CLAMP_Z_POS = halfCubeSize - CAMERA_LIMIT_OFFSET;
+        const CAMERA_CLAMP_Z_NEG = -halfCubeSize + CAMERA_LIMIT_OFFSET;
+        const CAMERA_CLAMP_Y_TOP = CUBE_HEIGHT + minPlayerY - 0.5; // Tavanın 0.5 birim altı
+        
+        // --- IŞINLANMA BLOĞU TANIMI ---
+        const TP_SIZE = 2; 
+        const TP_POSITION_Z = CUBE_SIZE / 2 - TP_SIZE / 2 - 0.1; 
+        const TP_POSITION_X = 0;
+        
+        // --- KALIN KÜP ÇERÇEVE OLUŞTURMA ---
+        function createThickCubeFrame() {
+            const frameGroup = new THREE.Group();
+            const barMaterial = createBasicMaterial(Colors.CUBE_FILL); 
+            const panelMaterial = createBasicMaterial(Colors.CUBE_FILL, 1.0, false); 
+            
+            const halfSize = CUBE_SIZE / 2;
+            const yOffsetVertical = CUBE_HEIGHT / 2 + minPlayerY; 
+            const yOffsetTop = CUBE_HEIGHT + minPlayerY; 
+            const yOffsetBottom = minPlayerY; 
+            const barLength = CUBE_SIZE;
+
+            const horizGeo = new THREE.CylinderGeometry(LINE_THICKNESS / 2, LINE_THICKNESS / 2, barLength, 12);
+            const vertGeo = new THREE.CylinderGeometry(LINE_THICKNESS / 2, LINE_THICKNESS / 2, CUBE_HEIGHT, 12);
+            
+            const panelGeo = new THREE.PlaneGeometry(CUBE_SIZE, CUBE_HEIGHT); 
+            const topBottomPanelGeo = new THREE.PlaneGeometry(CUBE_SIZE, CUBE_SIZE); 
+            
+            const panels = [
+                { y: yOffsetTop, x: 0, z: 0, rotX: Math.PI / 2, geo: topBottomPanelGeo },
+                { y: yOffsetVertical, x: 0, z: halfSize, rotY: 0, geo: panelGeo },
+                { y: yOffsetVertical, x: 0, z: -halfSize, rotY: 0, geo: panelGeo },
+                { y: yOffsetVertical, x: halfSize, z: 0, rotY: Math.PI / 2, geo: panelGeo },
+                { y: yOffsetVertical, x: -halfSize, z: 0, rotY: Math.PI / 2, geo: panelGeo }
+            ];
+
+            const THICKNESS_HALF = LINE_THICKNESS / 2;
+            
+            panels.forEach(data => {
+                const panel = new THREE.Mesh(data.geo, panelMaterial);
+                let pos = new THREE.Vector3(data.x, data.y, data.z);
+
+                if (data.geo === topBottomPanelGeo) {
+                    pos.y = data.y - THICKNESS_HALF; 
+                    panel.rotation.x = data.rotX; 
+                } else if (data.x !== 0) {
+                    pos.x += data.x > 0 ? -THICKNESS_HALF : THICKNESS_HALF;
+                    panel.rotation.y = data.rotY;
+                } else if (data.z !== 0) {
+                    pos.z += data.z > 0 ? -THICKNESS_HALF : THICKNESS_HALF;
+                    panel.rotation.y = data.rotY;
+                }
+                
+                panel.position.copy(pos);
+                frameGroup.add(panel);
+            });
+            
+            const verticalPositions = [
+                { x: halfSize, z: halfSize }, { x: -halfSize, z: halfSize },
+                { x: halfSize, z: -halfSize }, { x: -halfSize, z: -halfSize }
+            ];
+            for (const pos of verticalPositions) {
+                const bar = new THREE.Mesh(vertGeo, barMaterial);
+                bar.position.set(pos.x, yOffsetVertical, pos.z);
+                frameGroup.add(bar);
+            }
+            const horizontalPositions = [
+                { y: yOffsetBottom, x: 0, z: halfSize, rotZ: Math.PI / 2 }, { y: yOffsetTop, x: 0, z: halfSize, rotZ: Math.PI / 2 },    
+                { y: yOffsetBottom, x: 0, z: -halfSize, rotZ: Math.PI / 2 }, { y: yOffsetTop, x: 0, z: -halfSize, rotZ: Math.PI / 2 },   
+                { y: yOffsetBottom, x: halfSize, z: 0, rotX: Math.PI / 2 }, { y: yOffsetTop, x: halfSize, z: 0, rotX: Math.PI / 2 },    
+                { y: yOffsetBottom, x: -halfSize, z: 0, rotX: Math.PI / 2 }, { y: yOffsetTop, x: -halfSize, z: 0, rotX: Math.PI / 2 },   
+            ];
+            for (const pos of horizontalPositions) {
+                const bar = new THREE.Mesh(horizGeo, barMaterial);
+                bar.position.set(pos.x, pos.y, pos.z);
+                if (pos.rotZ) {
+                    bar.rotation.z = pos.rotZ; 
+                } else if (pos.rotX) {
+                    bar.rotation.x = pos.rotX; 
+                }
+                frameGroup.add(bar);
+            }
+            
+            scene.add(frameGroup);
+            return frameGroup;
+        }
+        
+        const cubeWireframe = createThickCubeFrame(); 
+
+
+        // --- IŞINLANMA ALANI OLUŞTURMA ---
+        function createTeleportPad() {
+            const padGroup = new THREE.Group();
+            
+            const padGeometry = new THREE.BoxGeometry(TP_SIZE, PlatformHeight * 0.9, TP_SIZE);
+            const padMaterial = createBasicMaterial(0x2222aa); 
+            const teleportPad = new THREE.Mesh(padGeometry, padMaterial);
+            teleportPad.position.set(TP_POSITION_X, PlatformHeight / 2, TP_POSITION_Z);
+            padGroup.add(teleportPad);
+            
+            const edgeGeo = new THREE.CylinderGeometry(LINE_THICKNESS * 0.5, LINE_THICKNESS * 0.5, TP_SIZE, 12);
+            const edgeMaterial = createGlowMaterial(Colors.GLOW_WHITE); 
+            
+            const halfTP = TP_SIZE / 2;
+            const edgeY = PlatformHeight / 2;
+            
+            const cornerGeo = new THREE.CylinderGeometry(LINE_THICKNESS * 0.5, LINE_THICKNESS * 0.5, PlatformHeight * 2, 12);
+            const cornerY = PlatformHeight;
+            
+            const edges = [
+                { x: 0, z: halfTP, rotZ: Math.PI / 2 },  
+                { x: 0, z: -halfTP, rotZ: Math.PI / 2 }, 
+                { x: halfTP, z: 0, rotX: Math.PI / 2 },  
+                { x: -halfTP, z: 0, rotX: Math.PI / 2 }  
+            ];
+            
+            edges.forEach(pos => {
+                const edge = new THREE.Mesh(edgeGeo, edgeMaterial);
+                edge.position.set(pos.x, edgeY, pos.z);
+                if (pos.rotZ) edge.rotation.z = pos.rotZ;
+                if (pos.rotX) edge.rotation.x = pos.rotX;
+                
+                edge.position.x += TP_POSITION_X;
+                edge.position.z += TP_POSITION_Z;
+                
+                padGroup.add(edge);
+            });
+            
+            const corners = [
+                { x: halfTP, z: halfTP }, { x: -halfTP, z: halfTP },
+                { x: halfTP, z: -halfTP }, { x: -halfTP, z: -halfTP }
+            ];
+             corners.forEach(pos => {
+                const corner = new THREE.Mesh(cornerGeo, edgeMaterial);
+                corner.position.set(pos.x, cornerY, pos.z);
+                
+                corner.position.x += TP_POSITION_X;
+                corner.position.z += TP_POSITION_Z;
+                
+                padGroup.add(corner);
+            });
+            
+            scene.add(padGroup);
+            return padGroup;
+        }
+
+        const teleportPad = createTeleportPad();
+        
+        // TP Çarpışma Sınırları (Karakter konumu için)
+        const TP_MIN_X = TP_POSITION_X - TP_SIZE / 2 - playerRadius;
+        const TP_MAX_X = TP_POSITION_X + TP_SIZE / 2 + playerRadius;
+        const TP_MIN_Z = TP_POSITION_Z - TP_SIZE / 2 - playerRadius;
+        const TP_MAX_Z = TP_POSITION_Z + TP_SIZE / 2 + playerRadius;
+
+
+        // --- IŞIKLANDIRMA, PLATFORM, ZEMİN ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4); 
+        scene.add(ambientLight);
+        
+        // Spawn Platformu Oluşturma
+        const PlatformSize = 1; 
+        const platformCanvas = document.createElement('canvas');
+        platformCanvas.width = 128; platformCanvas.height = 128;
+        const platformCtx = platformCanvas.getContext('2d');
+        platformCtx.fillStyle = '#' + Colors.BLACK.toString(16).padStart(6, '0');
+        platformCtx.fillRect(0, 0, 128, 128);
+        platformCtx.strokeStyle = 'white';
+        platformCtx.lineWidth = 15;
+        platformCtx.lineCap = 'round';
+        platformCtx.lineJoin = 'round';
+        platformCtx.beginPath();
+        platformCtx.moveTo(30, 70); 
+        platformCtx.lineTo(55, 95); 
+        platformCtx.lineTo(100, 30); 
+        platformCtx.stroke();
+        const platformTexture = new THREE.CanvasTexture(platformCanvas);
+        const platformMaterials = [
+            createBasicMaterial(Colors.BLACK), createBasicMaterial(Colors.BLACK), 
+            new THREE.MeshBasicMaterial({ map: platformTexture }), 
+            createBasicMaterial(Colors.BLACK), createBasicMaterial(Colors.BLACK), 
+            createBasicMaterial(Colors.BLACK)  
+        ];
+        const spawnPlatform = new THREE.Mesh(
+            new THREE.BoxGeometry(PlatformSize, PlatformHeight, PlatformSize),
+            platformMaterials 
+        );
+        spawnPlatform.position.y = PlatformHeight / 2; 
+        scene.add(spawnPlatform);
+        
+        // ZEMİN (GRID HELPER) - KÜP BOYUTUNA AYARLANDI (10x10)
+        const gridHelper = new THREE.GridHelper(CUBE_SIZE, CUBE_SIZE, Colors.GRID_DARK, Colors.GRID_LIGHT);
+        gridHelper.position.y = 0.01; 
+        scene.add(gridHelper);
+
+        // --- KARAKTER YAPISI ---
+        let player = new THREE.Group();
+        let head, torso, leftArm, rightArm, leftLeg, rightLeg, smileyFace, smileyMaterial;
+
+        const faceCanvas = document.createElement('canvas');
+        faceCanvas.width = 128; faceCanvas.height = 128;
+        const faceCtx = faceCanvas.getContext('2d');
+        faceCtx.fillStyle = '#' + Colors.WHITE.toString(16).padStart(6, '0');
+        faceCtx.fillRect(0, 0, 128, 128);
+        faceCtx.fillStyle = 'black';
+        faceCtx.beginPath();
+        faceCtx.arc(40, 40, 10, 0, Math.PI * 2, true);
+        faceCtx.arc(88, 40, 10, 0, Math.PI * 2, true);
+        faceCtx.fill();
+        faceCtx.strokeStyle = 'black';
+        faceCtx.lineWidth = 8;
+        faceCtx.beginPath();
+        faceCtx.arc(64, 70, 30, 0, Math.PI, false);
+        faceCtx.stroke();
+        const smileyTexture = new THREE.CanvasTexture(faceCanvas);
+        smileyMaterial = new THREE.MeshBasicMaterial({ 
+            map: smileyTexture, side: THREE.FrontSide, transparent: true, depthWrite: false 
+        });
+
+        function createPlayer() {
+            if (player) scene.remove(player);
+            
+            player = new THREE.Group();
+            scene.add(player);
+            player.position.set(0, minPlayerY, 0); 
+            player.rotation.y = 0; 
+            
+            head = new THREE.Mesh(new THREE.BoxGeometry(HeadSize, HeadSize, HeadSize), createBasicMaterial(Colors.WHITE)); 
+            head.position.y = LegH + TorsoH + HeadSize / 2; 
+            player.add(head);
+            torso = new THREE.Mesh(new THREE.BoxGeometry(S * 1.5, TorsoH, S), createBasicMaterial(Colors.GRAY));
+            torso.position.y = LegH + TorsoH / 2; 
+            player.add(torso);
+            const armGeo = new THREE.BoxGeometry(S * 0.75, S * 2, S);
+            const ArmY = LegH + TorsoH - S * 2 / 2;
+            leftArm = new THREE.Mesh(armGeo, createBasicMaterial(Colors.WHITE)); 
+            leftArm.position.set(S * 1.5 / 2 + S * 0.75 / 2, ArmY, 0);
+            leftArm.userData.baseY = leftArm.position.y; 
+            player.add(leftArm);
+            rightArm = new THREE.Mesh(armGeo, createBasicMaterial(Colors.WHITE)); 
+            rightArm.position.set(-(S * 1.5 / 2 + S * 0.75 / 2), ArmY, 0);
+            rightArm.userData.baseY = rightArm.position.y; 
+            player.add(rightArm);
+            const legGeo = new THREE.BoxGeometry(S * 0.75, LegH, S);
+            const LegY = LegH / 2; 
+            const LegX = S * 0.75 / 2;
+            leftLeg = new THREE.Mesh(legGeo, createBasicMaterial(Colors.BLACK));
+            leftLeg.position.set(LegX, LegY, 0);
+            player.add(leftLeg);
+            rightLeg = new THREE.Mesh(legGeo, createBasicMaterial(Colors.BLACK));
+            rightLeg.position.set(-LegX, LegY, 0);
+            player.add(rightLeg);
+            const smileyGeometry = new THREE.PlaneGeometry(HeadSize * 0.8, HeadSize * 0.8);
+            smileyFace = new THREE.Mesh(smileyGeometry, smileyMaterial); 
+            smileyFace.position.z = HeadSize / 2 + 0.01; 
+            head.add(smileyFace); 
+            
+            player.position.clamp(
+                new THREE.Vector3(CUBE_BOUND_X_NEG, minPlayerY, CUBE_BOUND_Z_NEG),
+                new THREE.Vector3(CUBE_BOUND_X_POS, minPlayerY, CUBE_BOUND_Z_POS)
+            );
+        }
+
+        createPlayer(); 
+
+        // --- Fizik ve Kontrol Ayarları ---
+        const cameraOffset = new THREE.Vector3(0, 3, 5); 
+        const cameraLookAtOffset = new THREE.Vector3(0, CharacterHeight, 0); 
+        
+        // KAMERA KONUM SINIRLANDIRMASI (GÜNCELLENDİ)
+        function clampCameraPosition(position) {
+            // X ve Z pozisyonları için daha katı sınırlandırma
+            position.x = THREE.MathUtils.clamp(position.x, CAMERA_CLAMP_X_NEG, CAMERA_CLAMP_X_POS);
+            position.z = THREE.MathUtils.clamp(position.z, CAMERA_CLAMP_Z_NEG, CAMERA_CLAMP_Z_POS);
+            
+            // Y pozisyonu (Alt ve Üst sınır)
+            position.y = THREE.MathUtils.clamp(position.y, CAMERA_LIMIT_Y_BOTTOM, CAMERA_CLAMP_Y_TOP);
+        }
+        
+        function updateCamera() {
+            const targetPosition = player.position.clone().add(cameraOffset);
+            clampCameraPosition(targetPosition);
+            camera.position.copy(targetPosition);
+            camera.lookAt(player.position.clone().add(cameraLookAtOffset));
+        }
+        updateCamera();
+
+        const BASE_MOVEMENT_SPEED = 0.05;
+        const BOOST_MULTIPLIER = 2.0; 
+        let isBoostActive = false; 
+        const playerVelocity = new THREE.Vector3();
+        const gravity = -0.005;
+        const jumpPower = 0.1;
+        let isOnGround = true;
+
+        // --- THREE.js Metin Ekleme ---
+        const FONT_SIZE = 0.5;
+        const FONT_HEIGHT = 0.05;
+        
+        const TEXT_Z_OFFSET_NEW = -4; 
+        const TEXT_Y_OFFSET_BASE = CharacterHeight + 1.2; 
+        
+
+        let creatorMesh, versionMesh, congratsMesh, parkourTextMesh; 
+        let billboardMesh; 
+
+        // Billboard (Tabela) Oluşturma
+        const billboardWidth = 6.0;
+        const billboardHeight = 1.5;
+        const billboardDepth = 0.1;
+        
+        const billboardGeometry = new THREE.BoxGeometry(billboardWidth, billboardHeight, billboardDepth);
+        const billboardMaterial = createBasicMaterial(Colors.BOARD_GRAY); 
+        billboardMesh = new THREE.Mesh(billboardGeometry, billboardMaterial);
+        
+        billboardMesh.position.set(0, player.position.y + TEXT_Y_OFFSET_BASE, player.position.z + TEXT_Z_OFFSET_NEW); 
+        scene.add(billboardMesh);
+
+        // Billboard Çarpışma Sınırlarını Güncelleme 
+        const billboardPosition = billboardMesh.position;
+        const halfBillboardWidth = billboardWidth / 2;
+        const halfBillboardHeight = billboardHeight / 2;
+        const halfBillboardDepth = billboardDepth / 2;
+        const playerHalfSize = S * 0.75 / 2; 
+        const playerHalfDepth = S / 2;
+
+        const collisionMarginX = halfBillboardWidth + playerHalfSize;
+        const collisionMarginZ = halfBillboardDepth + playerHalfDepth;
+        const collisionMarginYTop = billboardPosition.y + halfBillboardHeight + CharacterHeight / 2; 
+
+
+        const fontLoader = new THREE.FontLoader();
+        fontLoader.load('https://cdn.rawgit.com/mrdoob/three.js/r128/examples/fonts/helvetiker_regular.typeface.json', function (font) {
+            const textMaterial = new THREE.MeshBasicMaterial({ color: Colors.WHITE });
+            const creatorMaterial = new THREE.MeshBasicMaterial({ color: Colors.WHITE });
+
+            // Creator Metni 
+            const creatorGeometry = new THREE.TextGeometry('( By "EfeBlox!" )', { font: font, size: FONT_SIZE * 0.5, height: FONT_HEIGHT * 0.5, curveSegments: 12, bevelEnabled: false });
+            creatorGeometry.computeBoundingBox();
+            const creatorWidth = creatorGeometry.boundingBox.max.x - creatorGeometry.boundingBox.min.x;
+            creatorMesh = new THREE.Mesh(creatorGeometry, creatorMaterial);
+            
+            creatorMesh.position.set( 
+                billboardMesh.position.x - creatorWidth / 2, 
+                billboardMesh.position.y + 0.5, 
+                billboardMesh.position.z + billboardDepth / 2 + 0.01 
+            );
+            scene.add(creatorMesh);
+
+
+            // V1.2 Metni 
+            const versionGeometry = new THREE.TextGeometry('v1.2', { font: font, size: FONT_SIZE, height: FONT_HEIGHT, curveSegments: 12, bevelEnabled: false });
+            versionGeometry.computeBoundingBox();
+            const versionWidth = versionGeometry.boundingBox.max.x - versionGeometry.boundingBox.min.x;
+            versionMesh = new THREE.Mesh(versionGeometry, textMaterial);
+            
+            versionMesh.position.set( 
+                billboardMesh.position.x - versionWidth / 2, 
+                billboardMesh.position.y + 0.1, 
+                billboardMesh.position.z + billboardDepth / 2 + 0.01 
+            );
+            scene.add(versionMesh);
+
+            // CONGRATULATIONS! Metni 
+            const congratsGeometry = new THREE.TextGeometry('CONGRATULATIONS!', { font: font, size: FONT_SIZE * 0.7, height: FONT_HEIGHT, curveSegments: 12, bevelEnabled: false });
+            congratsGeometry.computeBoundingBox();
+            const congratsWidth = congratsGeometry.boundingBox.max.x - congratsGeometry.boundingBox.min.x;
+            congratsMesh = new THREE.Mesh(congratsGeometry, textMaterial);
+            
+            congratsMesh.position.set( 
+                billboardMesh.position.x - congratsWidth / 2, 
+                billboardMesh.position.y - 0.4, 
+                billboardMesh.position.z + billboardDepth / 2 + 0.01 
+            );
+            scene.add(congratsMesh);
+            
+            // Işınlanma Bloğu Üstündeki Metin ("Parkur")
+            const parkourTextGeometry = new THREE.TextGeometry('PARKUR', { 
+                font: font, 
+                size: FONT_SIZE * 0.6, 
+                height: FONT_HEIGHT * 0.5, 
+                curveSegments: 12, 
+                bevelEnabled: false 
+            });
+            parkourTextGeometry.computeBoundingBox();
+            
+            const TEXT_LIFT_AMOUNT = 1.5; 
+            
+            parkourTextMesh = new THREE.Mesh(parkourTextGeometry, createGlowMaterial(Colors.GLOW_WHITE));
+            
+            parkourTextMesh.rotation.y = Math.PI; 
+            
+            const halfTextWidth = (parkourTextGeometry.boundingBox.max.x - parkourTextGeometry.boundingBox.min.x) / 2;
+            
+            parkourTextMesh.position.set(
+                TP_POSITION_X + halfTextWidth, 
+                minPlayerY + PlatformHeight + 0.1 + TEXT_LIFT_AMOUNT, 
+                TP_POSITION_Z 
+            );
+            scene.add(parkourTextMesh);
+        });
+
+        // --- OYUN KONTROL VE ÖLÜM MANTIĞI ---
+
+        function handleDisintegration() {
+            const originalParts = [head, torso, leftArm, rightArm, leftLeg, rightLeg, smileyFace];
+            scene.remove(player); 
+            disintegratedParts = [];
+
+            originalParts.forEach(originalPart => {
+                if (!originalPart) return; 
+                const partClone = originalPart.clone();
+                if (originalPart.material) {
+                    partClone.material = originalPart.material.clone(); 
+                }
+                originalPart.updateWorldMatrix(true, false);
+                const worldPos = new THREE.Vector3();
+                originalPart.getWorldPosition(worldPos);
+                partClone.position.copy(worldPos); 
+                partClone.rotation.copy(originalPart.rotation); 
+                scene.add(partClone); 
+                partClone.userData.velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.25, 
+                    Math.random() * 0.2 + 0.2,    
+                    (Math.random() - 0.5) * 0.25  
+                );
+                partClone.userData.rotationSpeed = new THREE.Vector3(
+                    Math.random() * 0.1 - 0.05,
+                    Math.random() * 0.1 - 0.05,
+                    Math.random() * 0.1 - 0.05
+                );
+                disintegratedParts.push(partClone);
+            });
+        }
+
+        function handleDeath() {
+            if (!isGameRunning) return;
+            isGameRunning = false;
+            handleDisintegration(); 
+
+            setTimeout(() => {
+                deathOverlay.style.display = 'flex';
+                deathOverlay.classList.add('active'); 
+                
+                setTimeout(() => {
+                    restartText.style.display = 'block';
+                }, 1000); 
+
+            }, 1500); 
+        }
+        
+        // YENİDEN BAŞLATMA / SPAWN NOKTASINA IŞINLAMA FONKSİYONU
+        function handleRestart() {
+            isGameRunning = true;
+            isModeMenuOpen = false; 
+            
+            disintegratedParts.forEach(part => {
+                scene.remove(part); 
+                if(part.geometry) part.geometry.dispose(); 
+                if(part.material && part.material.dispose) part.material.dispose(); 
+            });
+            disintegratedParts = []; 
+            
+            createPlayer(); 
+
+            player.position.set(0, minPlayerY, 0); // Başlangıç Pozisyonu
+            playerVelocity.set(0, 0, 0);
+            isOnGround = true;
+            player.rotation.y = 0; 
+            
+            deathOverlay.style.display = 'none';
+            deathOverlay.classList.remove('active'); 
+            restartText.style.display = 'none';
+        }
+        
+        // Işınlanma Alanı Çarpışmasını Yönetme (Menüyü Açma)
+        function handleTeleportPadCollision() {
+            if (isGameRunning && !isModeMenuOpen) {
+                isGameRunning = false;
+                isModeMenuOpen = true; 
+                modeOverlay.style.display = 'flex';
+                console.log("Mod Seçme Ekranı Açıldı.");
+            }
+        }
+        
+        // Mod Seçme İşlemi (Başlangıca ışınlama içerir)
+        function handleModeSelect(event) {
+            const mode = event.currentTarget.getAttribute('data-mode');
+            
+            // Mod seçildikten sonra başlangıca ışınla
+            handleRestart(); 
+            modeOverlay.style.display = 'none';
+            
+            console.log(`${mode.toUpperCase()} modu seçildi. Harita yükleniyor...`);
+        }
+
+
+        // --- Buton Eventleri ve Kontroller ---
+        const joystickContainer = document.getElementById('joystick-container');
+        const joystick = document.getElementById('joystick');
+        const joystickMaxDistance = joystickContainer.clientWidth / 2;
+        let isDraggingJoystick = false;
+        let joystickVector = new THREE.Vector2(0, 0);
+        
+        let cameraTouchId = null; 
+        let previousTouchX = 0;
+        let previousTouchY = 0;
+        const cameraSensitivity = 0.005; 
+        const jumpButton = document.getElementById('jump-button');
+
+        // RE Tuşu (Reset)
+        resetButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleDeath();
+        }, { passive: false });
+
+        // ST Tuşu (Ayarlar)
+        settingsButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            settingsOverlay.style.display = 'flex';
+            isGameRunning = false; 
+        }, { passive: false });
+        
+        // ST Menüsü Kapatma
+        closeSettingsButton.addEventListener('click', () => {
+            settingsOverlay.style.display = 'none';
+            isGameRunning = true; 
+        });
+
+        closeSettingsButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            settingsOverlay.style.display = 'none';
+            isGameRunning = true; 
+        }, { passive: false });
+
+        // Mod Seçme Menüsü Kapatma
+        closeModeButton.addEventListener('click', () => {
+            modeOverlay.style.display = 'none';
+            handleRestart(); 
+        });
+
+        closeModeButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            modeOverlay.style.display = 'none';
+            handleRestart(); 
+        }, { passive: false });
+        
+        // Mod Seçme Butonları
+        modeCards.forEach(card => {
+            card.addEventListener('click', handleModeSelect);
+            card.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                handleModeSelect(e);
+            }, { passive: false });
+        });
+
+
+        restartText.addEventListener('click', handleRestart);
+        restartText.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleRestart();
+        }, { passive: false });
+
+        
+        function isTouchOnControl(touch) {
+            const clientX = touch.clientX;
+            const clientY = touch.clientY;
+            
+            const controls = [joystickContainer, jumpButton, runButton, resetButton, settingsButton, modeOverlay]; 
+            return controls.some(el => {
+                const rect = el.getBoundingClientRect();
+                return (
+                    clientX >= rect.left && clientX <= rect.right && 
+                    clientY >= rect.top && clientY <= rect.bottom
+                );
+            });
+        }
+
+        // Zıplama Tuşu
+        jumpButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (isOnGround && isGameRunning) {
+                 if (player.position.y + jumpPower < CUBE_BOUND_Y_TOP) {
+                    playerVelocity.y = jumpPower; 
+                    isOnGround = false;
+                 } else {
+                     playerVelocity.y = 0; 
+                 }
+            }
+        }, { passive: false });
+        
+        // LB Tuşu (Koşma)
+        runButton.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (isGameRunning) {
+                isBoostActive = !isBoostActive; 
+                runButton.classList.toggle('active', isBoostActive);
+            }
+        }, { passive: false });
+
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+
+        // Joystick Kontrolü
+        joystickContainer.addEventListener('touchstart', (e) => {
+            e.preventDefault(); 
+            if (isGameRunning) {
+                isDraggingJoystick = true;
+                handleJoystickMove(e.touches[0]);
+            }
+        }, { passive: false });
+        
+        // Kamera Kontrolü (Boş alana dokunma)
+        renderer.domElement.addEventListener('touchstart', (e) => {
+            if (!isGameRunning) return; 
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (cameraTouchId === null && !isTouchOnControl(touch)) {
+                    cameraTouchId = touch.identifier; 
+                    previousTouchX = touch.clientX;
+                    previousTouchY = touch.clientY;
+                    e.preventDefault(); 
+                    break; 
+                }
+            }
+        }, { passive: false });
+
+
+        document.addEventListener('touchmove', (e) => {
+            if (!isGameRunning) return; 
+
+            let handled = false;
+
+            if (isDraggingJoystick) {
+                let touch = Array.from(e.touches).find(t => t.target === joystickContainer || t.target === joystick);
+                if (touch) {
+                   handleJoystickMove(touch);
+                   handled = true;
+                }
+            }
+            
+            if (cameraTouchId !== null) {
+                const screenTouch = Array.from(e.touches).find(t => t.identifier === cameraTouchId);
+                
+                if (screenTouch) {
+                    handled = true;
+
+                    const deltaX = screenTouch.clientX - previousTouchX;
+                    const deltaY = screenTouch.clientY - previousTouchY;
+
+                    const angle = -deltaX * cameraSensitivity; 
+                    cameraOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+                    
+                    const pitchAngle = deltaY * cameraSensitivity;
+                    const cameraXAxis = new THREE.Vector3().crossVectors(cameraOffset.clone().normalize(), new THREE.Vector3(0, 1, 0)).normalize();
+                    
+                    const newOffset = cameraOffset.clone().applyAxisAngle(cameraXAxis, pitchAngle);
+                    
+                    if (newOffset.y > 0.5 && newOffset.y < 5) { 
+                        cameraOffset.copy(newOffset);
+                    }
+
+                    previousTouchX = screenTouch.clientX;
+                    previousTouchY = screenTouch.clientY;
+                }
+            }
+            
+            if (handled) {
+                e.preventDefault();
+            }
+        }, { passive: false }); 
+
+        
+        function handleJoystickMove(touch) {
+            const rect = joystickContainer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            if (distance > joystickMaxDistance) {
+                dx = (dx / distance) * joystickMaxDistance;
+                dy = (dy / distance) * joystickMaxDistance;
+            }
+
+            joystick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            joystickVector.set(dx / joystickMaxDistance, -dy / joystickMaxDistance);
+        }
+        
+        document.addEventListener('touchend', (e) => {
+            const touchEndedOnJoystick = Array.from(e.changedTouches).some(t => t.target === joystickContainer || t.target === joystick);
+            
+            if (touchEndedOnJoystick) {
+                isDraggingJoystick = false;
+                joystick.style.transform = 'translate(-50%, -50%)';
+                joystickVector.set(0, 0);
+            }
+            
+            const endedCameraTouch = Array.from(e.changedTouches).find(t => t.identifier === cameraTouchId);
+            if (endedCameraTouch) {
+                 cameraTouchId = null;
+            }
+            
+            const endedRunTouch = Array.from(e.changedTouches).some(t => t.target === runButton || t.target === resetButton || t.target === settingsButton);
+            if(endedRunTouch) {
+                e.preventDefault(); 
+            }
+            
+        }, { passive: false });
+        
+        // --- Animasyon Döngüsü ---
+        let clock = new THREE.Clock(); 
+
+        function animate() {
+            animationFrameId = requestAnimationFrame(animate);
+
+            const delta = clock.getDelta(); 
+            const speedFactor = delta * 60; 
+            
+            if (isGameRunning) {
+                // NORMAL OYUN MANTIĞI
+                const currentMovementSpeed = isBoostActive ? BASE_MOVEMENT_SPEED * BOOST_MULTIPLIER : BASE_MOVEMENT_SPEED;
+
+                // 1. Fizik ve Yerçekimi Uygulaması
+                if (!isOnGround) {
+                    playerVelocity.y += gravity * speedFactor;
+                }
+                player.position.y += playerVelocity.y * speedFactor;
+                
+                // Üst sınır çarpışması
+                if (player.position.y > CUBE_BOUND_Y_TOP) {
+                    player.position.y = CUBE_BOUND_Y_TOP;
+                    if (playerVelocity.y > 0) {
+                        playerVelocity.y = 0;
+                    }
+                }
+                
+                // Zemin Kontrolü
+                if (player.position.y < minPlayerY) { 
+                    player.position.y = minPlayerY; 
+                    playerVelocity.y = 0; 
+                    isOnGround = true; 
+                }
+
+                // 2. Oyuncu Hareketi ve Yönlendirmesi
+                let isMoving = false;
+                if (joystickVector.length() > 0.05) {
+                    isMoving = true;
+                    
+                    const forward = new THREE.Vector3();
+                    camera.getWorldDirection(forward);
+                    forward.y = 0; 
+                    forward.normalize();
+                    
+                    const right = new THREE.Vector3();
+                    right.crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+                    let moveVector = new THREE.Vector3()
+                        .addScaledVector(forward, joystickVector.y)      
+                        .addScaledVector(right, joystickVector.x);       
+                    
+                    const dx = moveVector.x * currentMovementSpeed * speedFactor;
+                    const dz = moveVector.z * currentMovementSpeed * speedFactor;
+                    
+                    const nextX = player.position.x + dx;
+                    const nextZ = player.position.z + dz;
+
+                    // --- KÜP SINIR ÇARPIŞMASI (Karakter) ---
+                    // X Sınırı
+                    if (nextX > CUBE_BOUND_X_POS) {
+                        player.position.x = CUBE_BOUND_X_POS;
+                    } else if (nextX < CUBE_BOUND_X_NEG) {
+                        player.position.x = CUBE_BOUND_X_NEG;
+                    } else {
+                        player.position.x = nextX;
+                    }
+                    
+                    // Z Sınırı
+                    if (nextZ > CUBE_BOUND_Z_POS) {
+                        player.position.z = CUBE_BOUND_Z_POS;
+                    } else if (nextZ < CUBE_BOUND_Z_NEG) {
+                        player.position.z = CUBE_BOUND_Z_NEG;
+                    } else {
+                        player.position.z = nextZ;
+                    }
+
+                    // --- BILLBOARD ÇARPIŞMASI (Karakter) ---
+                    if (player.position.y <= collisionMarginYTop && player.position.y >= minPlayerY) {
+                        
+                        if (player.position.z < billboardPosition.z + collisionMarginZ && player.position.z > billboardPosition.z - collisionMarginZ) {
+                            if (Math.abs(player.position.x - billboardPosition.x) < collisionMarginX) {
+                                if (dx > 0) { 
+                                    player.position.x = Math.min(player.position.x, billboardPosition.x - collisionMarginX);
+                                } else if (dx < 0) { 
+                                    player.position.x = Math.max(player.position.x, billboardPosition.x + collisionMarginX);
+                                }
+                            }
+                        }
+
+                        if (player.position.x < billboardPosition.x + collisionMarginX && player.position.x > billboardPosition.x - collisionMarginX) {
+                            if (Math.abs(player.position.z - billboardPosition.z) < collisionMarginZ) {
+                                if (dz > 0) { 
+                                    player.position.z = Math.min(player.position.z, billboardPosition.z - collisionMarginZ);
+                                } else if (dz < 0) { 
+                                    player.position.z = Math.max(player.position.z, billboardPosition.z + collisionMarginZ);
+                                }
+                            }
+                        }
+                    }
+
+                    const targetRotation = Math.atan2(moveVector.x, moveVector.z);
+                    player.rotation.y = targetRotation; 
+                }
+
+                // 4. Işınlanma Bloğu Kontrolü
+                if (
+                    player.position.x > TP_MIN_X && player.position.x < TP_MAX_X &&
+                    player.position.z > TP_MIN_Z && player.position.z < TP_MAX_Z &&
+                    isOnGround
+                ) {
+                    handleTeleportPadCollision(); 
+                }
+
+
+                // 5. Animasyon Yönetimi
+                if (isOnGround) {
+                    if (isMoving) {
+                        const walkSpeed = isBoostActive ? 8 : 5; 
+                        const time = Date.now() * 0.002; 
+                        const walkCycle = Math.sin(time * walkSpeed) * 0.5; 
+                        leftArm.rotation.x = walkCycle;
+                        rightArm.rotation.x = -walkCycle;
+                        leftLeg.rotation.x = -walkCycle;
+                        rightLeg.rotation.x = walkCycle;
+                    } else {
+                        leftArm.rotation.x *= 0.8;
+                        rightArm.rotation.x *= 0.8;
+                        leftLeg.rotation.x *= 0.8;
+                        rightLeg.rotation.x *= 0.8;
+                    }
+                    leftArm.position.y += (leftArm.userData.baseY - leftArm.position.y) * 0.2;
+                    rightArm.position.y += (rightArm.userData.baseY - rightArm.position.y) * 0.2;
+                } else {
+                    leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, -0.7, 0.1); 
+                    rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, -0.7, 0.1); 
+                    
+                    leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0.5, 0.1);
+                    rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, -0.5, 0.1);
+
+                    const armLiftFactor = THREE.MathUtils.clamp(playerVelocity.y * 5, -0.5, 0.5); 
+                    leftArm.position.y = leftArm.userData.baseY + armLiftFactor * 0.3;
+                    rightArm.position.y = rightArm.userData.baseY + armLiftFactor * 0.3;
+                }
+                
+                // Kamera Güncellemesi
+                updateCamera();
+
+
+            } else {
+                // ÖLÜM FİZİĞİ MANTIĞI
+                disintegratedParts.forEach(part => {
+                    part.userData.velocity.y += gravity * speedFactor; 
+                    part.position.addScaledVector(part.userData.velocity, speedFactor);
+                    part.rotation.x += part.userData.rotationSpeed.x * speedFactor;
+                    part.rotation.y += part.userData.rotationSpeed.y * speedFactor;
+                    part.rotation.z += part.userData.rotationSpeed.z * speedFactor;
+
+                    if (part.position.y < minPlayerY) {
+                        part.position.y = minPlayerY;
+                        part.userData.velocity.y = 0;
+                        part.userData.rotationSpeed.multiplyScalar(0.9); 
+                    }
+                });
+            }
+            
+            // 6. Render Etme
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
